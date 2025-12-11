@@ -57,11 +57,15 @@ export function Chatbot() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const scrollAreaRef = useRef<HTMLDivElement>(null);
+  const scrollViewportRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (isOpen && scrollAreaRef.current) {
-      scrollAreaRef.current.scrollTo({ top: scrollAreaRef.current.scrollHeight, behavior: 'smooth' });
+    if (isOpen && scrollViewportRef.current) {
+        setTimeout(() => {
+            if (scrollViewportRef.current) {
+                scrollViewportRef.current.scrollTo({ top: scrollViewportRef.current.scrollHeight, behavior: 'smooth' });
+            }
+        }, 100);
     }
   }, [messages, isLoading, isOpen]);
 
@@ -122,8 +126,8 @@ export function Chatbot() {
             </Button>
           </CardHeader>
           <CardContent className="flex-1 p-0">
-            <ScrollArea className="h-full p-4" ref={scrollAreaRef}>
-              <div className="space-y-4">
+            <ScrollArea className="h-full" viewportRef={scrollViewportRef}>
+              <div className="space-y-4 p-4">
                 {messages.map((message, index) => (
                   <MemoizedMessage key={index} message={message} />
                 ))}
