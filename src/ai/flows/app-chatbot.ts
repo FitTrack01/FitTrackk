@@ -60,18 +60,10 @@ const chatWithBotFlow = ai.defineFlow(
     outputSchema: ChatWithBotOutputSchema,
   },
   async (input) => {
-    try {
-      const { output } = await prompt({ ...input, exercises: exerciseListForPrompt });
-      if (output) {
-        return output;
-      }
-      throw new Error("I'm sorry, I couldn't come up with a response. Please try rephrasing your question.");
-    } catch (e: any) {
-      if (e.message?.includes('429')) {
-        throw new Error('The chatbot is experiencing high demand. Please try again in a minute.');
-      }
-      // Re-throw other errors with the original message for better debugging.
-      throw new Error(e.message || "I'm sorry, but I'm having trouble connecting right now. Please try again later.");
+    const { output } = await prompt({ ...input, exercises: exerciseListForPrompt });
+    if (output) {
+      return output;
     }
+    throw new Error("I'm sorry, I couldn't come up with a response. Please try rephrasing your question.");
   }
 );
