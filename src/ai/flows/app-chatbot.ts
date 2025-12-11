@@ -74,9 +74,9 @@ const chatWithBotFlow = ai.defineFlow(
         break; // Exit loop on success
       } catch (e: any) {
         lastError = e;
-        // Check for rate limit or server overload errors
+        // Check for rate limit (429) or server overload (503) errors
         if ((e.message?.includes('429') || e.message?.includes('503')) && attempts < maxAttempts) {
-          // Wait before retrying
+          // Wait with an increasing backoff before retrying
           await new Promise(resolve => setTimeout(resolve, 1000 * attempts));
           continue;
         }
@@ -92,7 +92,7 @@ const chatWithBotFlow = ai.defineFlow(
       if (lastError.message?.includes('503')) {
           throw new Error('The chatbot is currently at capacity. Please try again in a few moments.');
       }
-      // Re-throw the original error for better debugging on the client.
+      // For any other error, re-throw the original for better client-side debugging.
       throw lastError;
     }
     
