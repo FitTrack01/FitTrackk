@@ -13,7 +13,6 @@ import { ai } from '@/ai/genkit';
 import { z } from 'zod';
 import { exercises } from '@/lib/data';
 import type { BodyPart } from '@/lib/types';
-import { GenerateResponse } from 'genkit';
 
 // Dynamically generate the exercise ID enum from the data file
 const exerciseIds = exercises.map(ex => ex.id) as [string, ...string[]];
@@ -86,82 +85,48 @@ const getWorkoutPlanFlow = ai.defineFlow(
     outputSchema: WorkoutPlanSchema,
   },
   async (input) => {
-    let response: GenerateResponse<z.infer<typeof WorkoutPlanSchema>> | undefined;
-    let attempts = 0;
-    const maxAttempts = 5; // Increased attempts for more resilience
-    let lastError: any = null;
+    try {
+        const { output } = await prompt({ ...input, exercises: exerciseListForPrompt });
 
-    while (attempts < maxAttempts) {
-      attempts++;
-      try {
-        response = await prompt({ ...input, exercises: exerciseListForPrompt });
+        if (!output) {
+            throw new Error("Failed to generate a workout plan. The AI returned an empty response.");
+        }
+
+        if (output.days?.length !== 7) {
+            console.warn(`AI returned a plan with ${output.days?.length || 0} days. This might be an incomplete plan.`);
+            // We will still return it, but log a warning. A retry loop could go here.
+        }
         
-        // ==> VALIDATION: Check if the plan has 7 days. If not, it's a bad response.
-        if (response?.output?.days?.length !== 7) {
-            console.warn(`AI returned a plan with ${response?.output?.days?.length || 0} days. Retrying... (Attempt ${attempts})`);
-            lastError = new Error('AI failed to generate a 7-day plan.');
-            response = undefined; // Invalidate the response
-            await new Promise(resolve => setTimeout(resolve, 500)); // Wait before retrying
-            continue; // Force a retry
-        }
+        // Validate that the returned exercise IDs are correct and add/reinforce data from the source of truth
+        const validatedDays = output.days.map(day => {
+            const validatedExercises = day.exercises.map(ex => {
+                const originalExercise = exercises.find(e => e.id === ex.id);
+                if (!originalExercise) {
+                    // The AI might hallucinate. It's better to filter this out than to fail.
+                    return null;
+                }
+                // Return a complete, validated exercise object from our data
+                return { 
+                    id: originalExercise.id,
+                    name: originalExercise.name,
+                    bodyPart: originalExercise.bodyPart as BodyPart,
+                    sets: originalExercise.sets,
+                    reps: originalExercise.reps,
+                };
+            }).filter((ex): ex is {id: string; name: string; bodyPart: BodyPart; sets: number; reps: string} => ex !== null);
 
-        // If we get a valid 7-day response, clear last error and break
-        lastError = null;
-        break; 
-      } catch (e: any) {
-        lastError = e;
-        // Check for common API key or permission errors first
-        if (e.message?.includes('API key not valid') || e.message?.includes('permission-denied')) {
-             throw new Error('The AI service is not configured correctly. Please check the API key.');
-        }
-        if ((e.message?.includes('503') || e.message?.includes('429')) && attempts < maxAttempts) {
-          // Wait for a short duration before retrying for 503 or 429 errors
-          await new Promise(resolve => setTimeout(resolve, 1000 * attempts));
-          continue;
-        }
-        // For other errors, or if max attempts are reached, we will exit the loop.
-        break;
-      }
-    }
+            return { ...day, exercises: validatedExercises };
+        });
 
-    if (lastError) {
-        // If we've finished the loop and still have an error, throw a user-friendly message.
-        if (lastError.message?.includes('429')) {
+        return { ...output, days: validatedDays };
+
+    } catch (e: any) {
+        console.error("Error in getWorkoutPlanFlow:", e);
+        // Throw the original error message to get specific feedback in the UI
+        if (e.message?.includes('429')) {
             throw new Error('The workout generator is experiencing high demand. Please try again in a minute.');
         }
-        if (lastError.message?.includes('503')) {
-            throw new Error('The workout generator is currently at capacity. Please try again in a few moments.');
-        }
-        // Re-throw other errors with the original message for better debugging.
-        throw new Error(lastError.message || 'Failed to generate a workout plan due to an unexpected error. Please try again.');
+        throw new Error(e.message || 'Failed to generate a workout plan due to an unexpected error. Please try again.');
     }
-    
-    if (!response || !response.output) {
-      throw new Error("Failed to generate a workout plan. The AI returned an empty response.");
-    }
-    const output = response.output;
-    
-    // Validate that the returned exercise IDs are correct and add/reinforce data from the source of truth
-    const validatedDays = output.days.map(day => {
-        const validatedExercises = day.exercises.map(ex => {
-            const originalExercise = exercises.find(e => e.id === ex.id);
-            if (!originalExercise) {
-                // The AI might hallucinate. It's better to filter this out than to fail.
-                return null;
-            }
-            // Return a complete, validated exercise object from our data
-            return { 
-                id: originalExercise.id,
-                name: originalExercise.name,
-                bodyPart: originalExercise.bodyPart as BodyPart,
-                sets: originalExercise.sets,
-                reps: originalExercise.reps,
-            };
-        }).filter((ex): ex is {id: string; name: string; bodyPart: BodyPart; sets: number; reps: string} => ex !== null);
-
-        return { ...day, exercises: validatedExercises };
-    });
-
-    return { ...output, days: validatedDays };
   }
 );
