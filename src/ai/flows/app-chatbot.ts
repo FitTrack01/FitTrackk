@@ -88,8 +88,8 @@ const chatWithBotFlow = ai.defineFlow(
       if (lastError.message?.includes('503')) {
           throw new Error('The chatbot is currently at capacity. Please try again in a few moments.');
       }
-      // Re-throw other errors with a generic message for the user.
-      throw new Error('I\'m sorry, but I\'m having trouble connecting right now. Please try again later.');
+      // Re-throw the original error for better debugging on the client.
+      throw lastError;
     }
     
     if (!response || !response.output) {
