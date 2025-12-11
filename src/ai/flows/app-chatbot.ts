@@ -68,7 +68,8 @@ const chatWithBotFlow = ai.defineFlow(
         return output;
     } catch (e: any) {
         console.error('Chatbot flow error:', e);
-        throw new Error("I'm sorry, but I'm having trouble connecting right now. Please try again later.");
+        // Throw the original error message to get more specific feedback in the UI
+        throw new Error(e.message || "I'm sorry, but I'm having trouble connecting right now. Please try again later.");
     }
   }
 );
