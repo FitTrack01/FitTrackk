@@ -125,7 +125,7 @@ export function Chatbot() {
               <X className="h-5 w-5" />
             </Button>
           </CardHeader>
-          <CardContent className="flex-1 p-0">
+          <CardContent className="flex-1 p-0 overflow-y-auto">
             <ScrollArea className="h-full" viewportRef={scrollViewportRef}>
               <div className="space-y-4 p-4">
                 {messages.map((message, index) => (
