@@ -11,7 +11,6 @@
 
 import { ai } from '@/ai/genkit';
 import { exercises } from '@/lib/data';
-import { GenerateResponse } from 'genkit';
 import { z } from 'zod';
 
 const ChatWithBotInputSchema = z.object({
@@ -61,45 +60,15 @@ const chatWithBotFlow = ai.defineFlow(
     outputSchema: ChatWithBotOutputSchema,
   },
   async input => {
-    let response: GenerateResponse<z.infer<typeof ChatWithBotOutputSchema>> | undefined;
-    let attempts = 0;
-    const maxAttempts = 3;
-    let lastError: any = null;
-
-    while (attempts < maxAttempts) {
-      attempts++;
-      try {
-        response = await prompt({ ...input, exercises: exerciseListForPrompt });
-        lastError = null; // Clear error on success
-        break; // Exit loop on success
-      } catch (e: any) {
-        lastError = e;
-        // Check for rate limit (429) or server overload (503) errors
-        if ((e.message?.includes('429') || e.message?.includes('503')) && attempts < maxAttempts) {
-          // Wait with an increasing backoff before retrying
-          await new Promise(resolve => setTimeout(resolve, 1000 * attempts));
-          continue;
+    try {
+        const { output } = await prompt({ ...input, exercises: exerciseListForPrompt });
+        if (!output) {
+            throw new Error("I'm sorry, I couldn't come up with a response. Please try rephrasing your question.");
         }
-        // For other errors, or if max attempts are reached, exit the loop.
-        break;
-      }
+        return output;
+    } catch (e: any) {
+        console.error('Chatbot flow error:', e);
+        throw new Error("I'm sorry, but I'm having trouble connecting right now. Please try again later.");
     }
-
-    if (lastError) {
-      if (lastError.message?.includes('429')) {
-          throw new Error('You have exceeded the current quota for the chatbot. Please wait a moment and try again.');
-      }
-      if (lastError.message?.includes('503')) {
-          throw new Error('The chatbot is currently at capacity. Please try again in a few moments.');
-      }
-      // For any other error, re-throw the original for better client-side debugging.
-      throw lastError;
-    }
-    
-    if (!response || !response.output) {
-      throw new Error("I'm sorry, I couldn't come up with a response. Please try rephrasing your question.");
-    }
-    
-    return response.output;
   }
 );
