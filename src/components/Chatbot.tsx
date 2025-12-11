@@ -46,11 +46,11 @@ export function Chatbot() {
       const response = await chatWithBot({ question: input });
       const botMessage: Message = { sender: 'bot', text: response.answer };
       setMessages(prev => [...prev, botMessage]);
-    } catch (error) {
+    } catch (error: any) {
       console.error('Chatbot error:', error);
       const errorMessage: Message = {
         sender: 'bot',
-        text: "I'm sorry, but I'm having trouble connecting right now. Please try again later.",
+        text: `I'm sorry, but I'm having trouble connecting right now. Please try again later. (Error: ${error.message || 'Unknown'})`,
       };
       setMessages(prev => [...prev, errorMessage]);
     } finally {
