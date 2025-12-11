@@ -60,19 +60,10 @@ const chatWithBotFlow = ai.defineFlow(
     outputSchema: ChatWithBotOutputSchema,
   },
   async input => {
-    try {
-        const { output } = await prompt({ ...input, exercises: exerciseListForPrompt });
-        if (!output) {
-            throw new Error("I'm sorry, I couldn't come up with a response. Please try rephrasing your question.");
-        }
-        return output;
-    } catch (e: any) {
-        console.error('Chatbot flow error:', e);
-        if (e.message?.includes('429')) {
-            throw new Error('You have exceeded the current quota for the chatbot. Please wait a moment and try again.');
-        }
-        // Throw the original error message to get more specific feedback in the UI
-        throw new Error(e.message || "I'm sorry, but I'm having trouble connecting right now. Please try again later.");
+    const { output } = await prompt({ ...input, exercises: exerciseListForPrompt });
+    if (!output) {
+      throw new Error("I'm sorry, I couldn't come up with a response. Please try rephrasing your question.");
     }
+    return output;
   }
 );
