@@ -59,17 +59,47 @@ const chatWithBotFlow = ai.defineFlow(
     inputSchema: ChatWithBotInputSchema,
     outputSchema: ChatWithBotOutputSchema,
   },
-  async input => {
-    try {
-        const { output } = await prompt({ ...input, exercises: exerciseListForPrompt });
-        if (!output) {
-            throw new Error("I'm sorry, I couldn't come up with a response. Please try rephrasing your question.");
+  async (input) => {
+    let response;
+    let lastError: Error | null = null;
+    const maxRetries = 3;
+
+    for (let i = 0; i < maxRetries; i++) {
+        try {
+            response = await prompt({ ...input, exercises: exerciseListForPrompt });
+            if (response.output) {
+                return response.output;
+            }
+        } catch (e: any) {
+            lastError = e;
+            // Only retry on specific transient errors
+            if (e.message?.includes('429') || e.message?.includes('503')) {
+                // Exponential backoff: wait 1s, 2s, 4s
+                await new Promise(resolve => setTimeout(resolve, Math.pow(2, i) * 1000));
+                continue; // Retry the loop
+            }
+            // For other errors, break and throw immediately
+            break;
         }
-        return output;
-    } catch (e: any) {
-        console.error('Chatbot flow error:', e);
-        // Re-throw the original error to be displayed in the UI
-        throw new Error(e.message || "I'm sorry, but I'm having trouble connecting right now. Please try again later.");
     }
+
+    // If we've finished the loop and still have an error, throw a user-friendly message.
+    if (lastError) {
+      if (lastError.message?.includes('429')) {
+          throw new Error('You have exceeded the current quota for the chatbot. Please wait a moment and try again.');
+      }
+      if (lastError.message?.includes('503')) {
+          throw new Error('The chatbot is currently at capacity. Please try again in a few moments.');
+      }
+      // For any other error, re-throw the original for debugging.
+      throw new Error(lastError.message || "I'm sorry, but I'm having trouble connecting right now. Please try again later.");
+    }
+    
+    // If there was no error, but also no output
+    if (!response || !response.output) {
+        throw new Error("I'm sorry, I couldn't come up with a response. Please try rephrasing your question.");
+    }
+    
+    return response.output;
   }
 );

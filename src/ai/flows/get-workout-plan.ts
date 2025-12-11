@@ -86,42 +86,70 @@ const getWorkoutPlanFlow = ai.defineFlow(
     outputSchema: WorkoutPlanSchema,
   },
   async (input) => {
-    try {
-        const { output } = await prompt({ ...input, exercises: exerciseListForPrompt });
+    let response;
+    let lastError: Error | null = null;
+    const maxRetries = 3;
 
-        if (!output) {
-            throw new Error("Failed to generate a workout plan. The AI returned an empty response.");
+    for (let i = 0; i < maxRetries; i++) {
+        try {
+            response = await prompt({ ...input, exercises: exerciseListForPrompt });
+            if (response.output) {
+                break; // Success, exit the loop
+            }
+        } catch (e: any) {
+            lastError = e;
+            // Only retry on specific transient errors
+            if (e.message?.includes('429') || e.message?.includes('503')) {
+                // Exponential backoff: wait 1s, 2s, 4s
+                await new Promise(resolve => setTimeout(resolve, Math.pow(2, i) * 1000));
+                continue; // Retry the loop
+            }
+            // For other errors, break and throw immediately
+            break;
         }
-
-        if (output.days?.length !== 7) {
-            console.warn(`AI returned a plan with ${output.days?.length || 0} days. This might be an incomplete plan.`);
-        }
-        
-        // Validate that the returned exercise IDs are correct and add/reinforce data from the source of truth
-        const validatedDays = output.days.map(day => {
-            const validatedExercises = day.exercises.map(ex => {
-                const originalExercise = exercises.find(e => e.id === ex.id);
-                if (!originalExercise) {
-                    return null;
-                }
-                return { 
-                    id: originalExercise.id,
-                    name: originalExercise.name,
-                    bodyPart: originalExercise.bodyPart as BodyPart,
-                    sets: originalExercise.sets,
-                    reps: originalExercise.reps,
-                };
-            }).filter((ex): ex is {id: string; name: string; bodyPart: BodyPart; sets: number; reps: string} => ex !== null);
-
-            return { ...day, exercises: validatedExercises };
-        });
-
-        return { ...output, days: validatedDays };
-
-    } catch (e: any) {
-        console.error('Get workout plan flow error:', e);
-        // Re-throw the original error to be displayed in the UI for debugging
-        throw new Error(e.message || 'Failed to generate a workout plan due to an unexpected error. Please try again.');
     }
+
+    // If we've finished the loop and still have an error, throw a user-friendly message.
+    if (lastError) {
+        if (lastError.message?.includes('429')) {
+            throw new Error('The workout generator is experiencing high demand. Please try again in a minute.');
+        }
+        if (lastError.message?.includes('503')) {
+            throw new Error('The workout generator is currently at capacity. Please try again in a few moments.');
+        }
+        // For any other error, re-throw the original for debugging.
+        throw new Error(lastError.message || 'Failed to generate a workout plan due to an unexpected error. Please try again.');
+    }
+    
+    if (!response || !response.output) {
+        throw new Error("Failed to generate a workout plan. The AI returned an empty response.");
+    }
+    
+    const output = response.output;
+
+    if (output.days?.length !== 7) {
+        console.warn(`AI returned a plan with ${output.days?.length || 0} days. This might be an incomplete plan.`);
+    }
+    
+    // Validate that the returned exercise IDs are correct and add/reinforce data from the source of truth
+    const validatedDays = output.days.map(day => {
+        const validatedExercises = day.exercises.map(ex => {
+            const originalExercise = exercises.find(e => e.id === ex.id);
+            if (!originalExercise) {
+                return null;
+            }
+            return { 
+                id: originalExercise.id,
+                name: originalExercise.name,
+                bodyPart: originalExercise.bodyPart as BodyPart,
+                sets: originalExercise.sets,
+                reps: originalExercise.reps,
+            };
+        }).filter((ex): ex is {id: string; name: string; bodyPart: BodyPart; sets: number; reps: string} => ex !== null);
+
+        return { ...day, exercises: validatedExercises };
+    });
+
+    return { ...output, days: validatedDays };
   }
 );
