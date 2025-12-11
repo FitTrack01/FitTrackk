@@ -12,7 +12,6 @@
 import { ai } from '@/ai/genkit';
 import { exercises } from '@/lib/data';
 import { z } from 'zod';
-import type { GenerateResponse } from 'genkit';
 
 const ChatWithBotInputSchema = z.object({
   question: z.string().describe('The user\'s question about the FitTrack app.'),
@@ -61,43 +60,16 @@ const chatWithBotFlow = ai.defineFlow(
     outputSchema: ChatWithBotOutputSchema,
   },
   async input => {
-    const maxRetries = 3;
-    let attempts = 0;
-    let lastError: any = null;
-    let response: GenerateResponse<z.infer<typeof ChatWithBotOutputSchema>> | null = null;
-    
-    while (attempts < maxRetries) {
-      attempts++;
-      try {
-        response = await prompt({ ...input, exercises: exerciseListForPrompt });
-        lastError = null; // Clear error on success
-        break; // Exit loop on success
-      } catch (e: any) {
-        lastError = e;
-        if (e.message?.includes('503') || e.message?.includes('429')) {
-          // If it's a 'Service Unavailable' or 'Too Many Requests' error, wait for a bit before retrying.
-          await new Promise(resolve => setTimeout(resolve, 1000 * attempts));
-          continue;
+    try {
+        const { output } = await prompt({ ...input, exercises: exerciseListForPrompt });
+        if (!output) {
+            throw new Error("I'm sorry, I couldn't come up with a response. Please try rephrasing your question.");
         }
-        // For other errors, break immediately.
-        break;
-      }
+        return output;
+    } catch (e: any) {
+        console.error('Chatbot flow error:', e);
+        // Re-throw the original error to be displayed in the UI
+        throw new Error(e.message || "I'm sorry, but I'm having trouble connecting right now. Please try again later.");
     }
-
-    if (lastError) {
-      if (lastError.message?.includes('429')) {
-          throw new Error('You have exceeded the current quota for the chatbot. Please wait a moment and try again.');
-      }
-      if (lastError.message?.includes('503')) {
-          throw new Error('The chatbot is currently at capacity. Please try again in a few moments.');
-      }
-      // Re-throw other errors with the original message for better debugging.
-      throw new Error(lastError.message || "I'm sorry, I couldn't come up with a response. Please try rephrasing your question.");
-    }
-    
-    if (!response || !response.output) {
-      throw new Error("I'm sorry, I couldn't come up with a response. Please try rephrasing your question.");
-    }
-    return response.output;
   }
 );
