@@ -27,8 +27,8 @@ import Link from 'next/link';
 import { addDays, parseISO } from 'date-fns';
 
 const formSchema = z.object({
-  height: z.coerce.number().min(0, 'Height cannot be negative.'),
-  weight: z.coerce.number().min(0, 'Weight cannot be negative.'),
+  height: z.coerce.number().positive('Height must be a positive number.'),
+  weight: z.coerce.number().positive('Weight must be a positive number.'),
   unit: z.enum(['metric', 'imperial']),
   goal: z.enum(['lose_weight', 'build_muscle', 'improve_fitness']),
 });
@@ -75,6 +75,13 @@ export function WorkoutPlanForm() {
     } else {
       calculatedBmi = (values.weight / values.height ** 2) * 703;
     }
+
+    if (!calculatedBmi || !isFinite(calculatedBmi) || calculatedBmi <= 0) {
+        setError("Please enter valid height and weight to calculate your BMI.");
+        setIsLoading(false);
+        return;
+    }
+
     setBmi(calculatedBmi);
     
     try {
