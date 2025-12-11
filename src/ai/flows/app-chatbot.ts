@@ -74,8 +74,8 @@ const chatWithBotFlow = ai.defineFlow(
         break; // Exit loop on success
       } catch (e: any) {
         lastError = e;
-        if (e.message?.includes('503')) {
-          // If it's a 'Service Unavailable' error, wait for a bit before retrying.
+        if (e.message?.includes('503') || e.message?.includes('429')) {
+          // If it's a 'Service Unavailable' or 'Too Many Requests' error, wait for a bit before retrying.
           await new Promise(resolve => setTimeout(resolve, 1000 * attempts));
           continue;
         }
@@ -101,5 +101,3 @@ const chatWithBotFlow = ai.defineFlow(
     return response.output;
   }
 );
-
-    
