@@ -110,6 +110,10 @@ const getWorkoutPlanFlow = ai.defineFlow(
         break; 
       } catch (e: any) {
         lastError = e;
+        // Check for common API key or permission errors first
+        if (e.message?.includes('API key not valid') || e.message?.includes('permission-denied')) {
+             throw new Error('The AI service is not configured correctly. Please check the API key.');
+        }
         if (e.message?.includes('503') && attempts < maxAttempts) {
           // Wait for a short duration before retrying for 503 errors
           await new Promise(resolve => setTimeout(resolve, 1000 * attempts));
