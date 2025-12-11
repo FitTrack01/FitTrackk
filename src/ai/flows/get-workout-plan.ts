@@ -129,8 +129,8 @@ const getWorkoutPlanFlow = ai.defineFlow(
         if (lastError.message?.includes('503')) {
             throw new Error('The workout generator is currently at capacity. Please try again in a few moments.');
         }
-        // Re-throw other errors with a generic message.
-        throw new Error('Failed to generate a workout plan due to an unexpected error. Please try again.');
+        // Re-throw other errors with the original message for better debugging.
+        throw new Error(lastError.message || 'Failed to generate a workout plan due to an unexpected error. Please try again.');
     }
     
     if (!response || !response.output) {
