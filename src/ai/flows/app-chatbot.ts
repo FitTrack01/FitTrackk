@@ -74,9 +74,10 @@ const chatWithBotFlow = ai.defineFlow(
         break; // Exit loop on success
       } catch (e: any) {
         lastError = e;
-        if (e.message?.includes('503') && attempts < maxAttempts) {
-          // Wait before retrying for 503 errors
-          await new Promise(resolve => setTimeout(resolve, 500 * attempts));
+        // Check for rate limit or server overload errors
+        if ((e.message?.includes('429') || e.message?.includes('503')) && attempts < maxAttempts) {
+          // Wait before retrying
+          await new Promise(resolve => setTimeout(resolve, 1000 * attempts));
           continue;
         }
         // For other errors, or if max attempts are reached, exit the loop.
@@ -85,6 +86,9 @@ const chatWithBotFlow = ai.defineFlow(
     }
 
     if (lastError) {
+      if (lastError.message?.includes('429')) {
+          throw new Error('You have exceeded the current quota for the chatbot. Please wait a moment and try again.');
+      }
       if (lastError.message?.includes('503')) {
           throw new Error('The chatbot is currently at capacity. Please try again in a few moments.');
       }
