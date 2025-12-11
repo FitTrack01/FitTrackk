@@ -9,6 +9,25 @@ import { Card, CardContent } from '@/components/ui/card';
 import { ArrowLeft, PlayCircle, Repeat, Target, Dumbbell } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
 import { CompletionCheckbox } from '@/components/CompletionCheckbox';
+import dynamic from 'next/dynamic';
+import { Skeleton } from '@/components/ui/skeleton';
+
+const ReelsCarousel = dynamic(() => import('@/components/ReelsCarousel').then(mod => mod.ReelsCarousel), {
+  ssr: false,
+  loading: () => (
+    <div className="space-y-4">
+      <h3 className="text-2xl font-semibold">Visual Guides</h3>
+      <div className="relative -mx-4 px-4">
+        <div className="flex gap-4 overflow-x-auto pb-4">
+          <Skeleton className="h-64 w-40 rounded-lg shrink-0" />
+          <Skeleton className="h-64 w-40 rounded-lg shrink-0" />
+          <Skeleton className="h-64 w-40 rounded-lg shrink-0" />
+        </div>
+      </div>
+    </div>
+  )
+});
+
 
 export function ExerciseDetailClient({ exercise }: { exercise: Exercise }) {
   const videoPlaceholder = placeholderImages.find(img => img.id === 'video-placeholder');
@@ -111,6 +130,12 @@ export function ExerciseDetailClient({ exercise }: { exercise: Exercise }) {
               </Card>
             </div>
           </section>
+          
+          {exercise.instagramReelUrl && (
+            <section aria-labelledby="visual-guides">
+              <ReelsCarousel reelUrls={[exercise.instagramReelUrl]} />
+            </section>
+          )}
 
           <Separator />
           

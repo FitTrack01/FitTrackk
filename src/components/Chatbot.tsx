@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, memo } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -21,6 +21,37 @@ interface Message {
   text: string;
 }
 
+const MemoizedMessage = memo(function MemoizedMessage({ message }: { message: Message }) {
+  return (
+    <div
+      className={`flex items-start gap-3 ${
+        message.sender === 'user' ? 'justify-end' : ''
+      }`}
+    >
+      {message.sender === 'bot' && (
+        <div className="flex-shrink-0 h-8 w-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground">
+          <Bot className="h-5 w-5" />
+        </div>
+      )}
+      <div
+        className={`p-3 rounded-lg max-w-[80%] ${
+          message.sender === 'user'
+            ? 'bg-primary text-primary-foreground'
+            : 'bg-muted'
+        }`}
+      >
+        <p className="text-sm">{message.text}</p>
+      </div>
+       {message.sender === 'user' && (
+        <div className="flex-shrink-0 h-8 w-8 rounded-full bg-muted flex items-center justify-center">
+          <User className="h-5 w-5" />
+        </div>
+      )}
+    </div>
+  );
+});
+
+
 export function Chatbot() {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -29,10 +60,10 @@ export function Chatbot() {
   const scrollAreaRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (scrollAreaRef.current) {
+    if (isOpen && scrollAreaRef.current) {
       scrollAreaRef.current.scrollTo({ top: scrollAreaRef.current.scrollHeight, behavior: 'smooth' });
     }
-  }, [messages, isLoading]);
+  }, [messages, isLoading, isOpen]);
 
   const handleSend = async () => {
     if (input.trim() === '') return;
@@ -65,9 +96,8 @@ export function Chatbot() {
   };
 
   const toggleOpen = () => {
-    setIsOpen(!isOpen);
     if (!isOpen) {
-      // Greet the user when opening the chat
+      // Greet the user when opening the chat for the first time
       setMessages([
         {
           sender: 'bot',
@@ -75,6 +105,7 @@ export function Chatbot() {
         },
       ]);
     }
+    setIsOpen(!isOpen);
   };
 
   return (
@@ -94,32 +125,7 @@ export function Chatbot() {
             <ScrollArea className="h-full p-4" ref={scrollAreaRef}>
               <div className="space-y-4">
                 {messages.map((message, index) => (
-                  <div
-                    key={index}
-                    className={`flex items-start gap-3 ${
-                      message.sender === 'user' ? 'justify-end' : ''
-                    }`}
-                  >
-                    {message.sender === 'bot' && (
-                      <div className="flex-shrink-0 h-8 w-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground">
-                        <Bot className="h-5 w-5" />
-                      </div>
-                    )}
-                    <div
-                      className={`p-3 rounded-lg max-w-[80%] ${
-                        message.sender === 'user'
-                          ? 'bg-primary text-primary-foreground'
-                          : 'bg-muted'
-                      }`}
-                    >
-                      <p className="text-sm">{message.text}</p>
-                    </div>
-                     {message.sender === 'user' && (
-                      <div className="flex-shrink-0 h-8 w-8 rounded-full bg-muted flex items-center justify-center">
-                        <User className="h-5 w-5" />
-                      </div>
-                    )}
-                  </div>
+                  <MemoizedMessage key={index} message={message} />
                 ))}
                 {isLoading && (
                    <div className="flex items-start gap-3">

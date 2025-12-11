@@ -5,12 +5,13 @@ import { Poppins } from 'next/font/google';
 import { cn } from '@/lib/utils';
 import { FirebaseClientProvider } from '@/firebase/client-provider';
 import { FirebaseErrorListener } from '@/components/FirebaseErrorListener';
-import { Chatbot } from '@/components/Chatbot';
+import { DynamicChatbot } from '@/components/DynamicChatbot';
 
 const poppins = Poppins({
   subsets: ['latin'],
   weight: ['400', '600', '700', '800'],
   variable: '--font-poppins',
+  display: 'swap',
 });
 
 export const metadata = {
@@ -26,10 +27,13 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="h-full dark">
+      <head>
+         <link rel="preload" href={poppins.style.fontFamily} as="font" type="font/woff2" crossOrigin="anonymous" />
+      </head>
       <body className={cn(poppins.variable, 'font-body antialiased h-full bg-background')}>
         <FirebaseClientProvider>
           {children}
-          <Chatbot />
+          <DynamicChatbot />
           <FirebaseErrorListener />
         </FirebaseClientProvider>
         <Toaster />

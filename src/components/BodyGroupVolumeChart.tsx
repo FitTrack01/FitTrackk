@@ -8,6 +8,7 @@ import { getExerciseById } from '@/lib/data';
 import type { BodyPart } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { format, parseISO } from 'date-fns';
+import { Loader2 } from 'lucide-react';
 
 type ChartData = {
   date: string;
@@ -63,8 +64,8 @@ export function BodyGroupVolumeChart() {
   if (!isLoaded) {
     return (
       <Card>
-        <CardContent className="p-6">
-          <p>Loading chart data...</p>
+        <CardContent className="h-96 flex items-center justify-center">
+            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
         </CardContent>
       </Card>
     );

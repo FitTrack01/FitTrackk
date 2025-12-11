@@ -16,7 +16,7 @@ export function TrackingHistory() {
       const exercise = exercises.find(ex => ex.id === exerciseId);
       return exercise ? { ...exercise, completedAt: parseISO(isoDate) } : null;
     })
-    .filter(Boolean)
+    .filter((ex): ex is Exercise & { completedAt: Date } => ex !== null)
     .sort((a, b) => compareDesc(a!.completedAt, b!.completedAt));
     
   if (!isLoaded) {

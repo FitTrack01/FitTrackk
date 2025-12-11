@@ -2,8 +2,9 @@ import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { CompletedExercises } from '@/components/CompletedExercises';
-import { TrackingHistory } from '@/components/TrackingHistory';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { DynamicTrackingHistory } from '@/components/DynamicTrackingHistory';
+
 
 export default function ProgressPage() {
   return (
@@ -32,7 +33,7 @@ export default function ProgressPage() {
           </TabsContent>
           <TabsContent value="history">
             <section id="tracking-history" className="pb-12">
-                <TrackingHistory />
+                <DynamicTrackingHistory />
             </section>
           </TabsContent>
         </Tabs>
