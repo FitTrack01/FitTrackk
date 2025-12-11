@@ -114,8 +114,8 @@ const getWorkoutPlanFlow = ai.defineFlow(
         if (e.message?.includes('API key not valid') || e.message?.includes('permission-denied')) {
              throw new Error('The AI service is not configured correctly. Please check the API key.');
         }
-        if (e.message?.includes('503') && attempts < maxAttempts) {
-          // Wait for a short duration before retrying for 503 errors
+        if ((e.message?.includes('503') || e.message?.includes('429')) && attempts < maxAttempts) {
+          // Wait for a short duration before retrying for 503 or 429 errors
           await new Promise(resolve => setTimeout(resolve, 1000 * attempts));
           continue;
         }
@@ -126,6 +126,9 @@ const getWorkoutPlanFlow = ai.defineFlow(
 
     if (lastError) {
         // If we've finished the loop and still have an error, throw a user-friendly message.
+        if (lastError.message?.includes('429')) {
+            throw new Error('The workout generator is experiencing high demand. Please try again in a minute.');
+        }
         if (lastError.message?.includes('503')) {
             throw new Error('The workout generator is currently at capacity. Please try again in a few moments.');
         }
