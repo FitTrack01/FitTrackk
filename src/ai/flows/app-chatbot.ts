@@ -1,3 +1,4 @@
+
 'use server';
 
 /**
@@ -10,6 +11,7 @@
 
 import { ai } from '@/ai/genkit';
 import { exercises } from '@/lib/data';
+import { GenerateResponse } from 'genkit';
 import { z } from 'zod';
 
 const ChatWithBotInputSchema = z.object({
@@ -59,7 +61,41 @@ const chatWithBotFlow = ai.defineFlow(
     outputSchema: ChatWithBotOutputSchema,
   },
   async input => {
-    const { output } = await prompt({ ...input, exercises: exerciseListForPrompt });
-    return output!;
+    let response: GenerateResponse<z.infer<typeof ChatWithBotOutputSchema>> | undefined;
+    let attempts = 0;
+    const maxAttempts = 3;
+    let lastError: any = null;
+
+    while (attempts < maxAttempts) {
+      attempts++;
+      try {
+        response = await prompt({ ...input, exercises: exerciseListForPrompt });
+        lastError = null; // Clear error on success
+        break; // Exit loop on success
+      } catch (e: any) {
+        lastError = e;
+        if (e.message?.includes('503') && attempts < maxAttempts) {
+          // Wait before retrying for 503 errors
+          await new Promise(resolve => setTimeout(resolve, 500 * attempts));
+          continue;
+        }
+        // For other errors, or if max attempts are reached, exit the loop.
+        break;
+      }
+    }
+
+    if (lastError) {
+      if (lastError.message?.includes('503')) {
+          throw new Error('The chatbot is currently at capacity. Please try again in a few moments.');
+      }
+      // Re-throw other errors with a generic message for the user.
+      throw new Error('I\'m sorry, but I\'m having trouble connecting right now. Please try again later.');
+    }
+    
+    if (!response || !response.output) {
+      throw new Error("I'm sorry, I couldn't come up with a response. Please try rephrasing your question.");
+    }
+    
+    return response.output;
   }
 );
