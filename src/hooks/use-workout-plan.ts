@@ -4,86 +4,76 @@
 import { useState, useEffect, useCallback } from 'react';
 import type { WorkoutPlan } from '@/ai/flows/get-workout-plan';
 import { differenceInDays, parseISO } from 'date-fns';
+import { useFirestore, useDoc } from '@/firebase';
+import { doc, setDoc } from 'firebase/firestore';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
-const PLAN_STORAGE_KEY = 'fittrack-workout-plan';
-const START_DATE_STORAGE_KEY = 'fittrack-workout-start-date';
-const CURRENT_DAY_OFFSET_KEY = 'fittrack-workout-day-offset';
+const PLAN_DOC_ID = 'active'; // Use a consistent ID for the user's active plan
 
-export function useWorkoutPlan() {
-  const [activePlan, setActivePlan] = useState<WorkoutPlan | null>(null);
-  const [startDate, setStartDate] = useState<string | null>(null);
+export function useWorkoutPlan(userId?: string) {
+  const firestore = useFirestore();
   const [dayOffset, setDayOffset] = useState(0);
-  const [isLoaded, setIsLoaded] = useState(false);
-
-  useEffect(() => {
-    try {
-      const storedPlan = localStorage.getItem(PLAN_STORAGE_KEY);
-      const storedStartDate = localStorage.getItem(START_DATE_STORAGE_KEY);
-      const storedDayOffset = localStorage.getItem(CURRENT_DAY_OFFSET_KEY);
-
-      if (storedPlan && storedStartDate) {
-        setActivePlan(JSON.parse(storedPlan));
-        setStartDate(storedStartDate);
-        if (storedDayOffset) {
-            setDayOffset(parseInt(storedDayOffset, 10));
-        }
-      }
-    } catch (error) {
-      console.error("Failed to parse workout plan from localStorage", error);
-    }
-    setIsLoaded(true);
-  }, []);
   
+  const planRef = useMemo(() => {
+    if (!firestore || !userId) return null;
+    return doc(firestore, `users/${userId}/workoutPlans/${PLAN_DOC_ID}`);
+  }, [firestore, userId]);
+  
+  // Storing the entire plan object in a single document.
+  const { data: planState, loading: isLoaded } = useDoc<{plan: WorkoutPlan, startDate: string}>(planRef);
+  
+  const activePlan = planState?.plan;
+  const startDate = planState?.startDate;
+
   const savePlan = useCallback((plan: WorkoutPlan) => {
-    const today = new Date().toISOString();
-    try {
-      localStorage.setItem(PLAN_STORAGE_KEY, JSON.stringify(plan));
-      localStorage.setItem(START_DATE_STORAGE_KEY, today);
-      localStorage.setItem(CURRENT_DAY_OFFSET_KEY, '0');
-      setActivePlan(plan);
-      setStartDate(today);
-      setDayOffset(0);
-    } catch (error) {
-       console.error("Failed to save workout plan to localStorage", error);
-    }
-  }, []);
+    if (!planRef) return;
+    const newPlanState = {
+      plan,
+      startDate: new Date().toISOString()
+    };
+    setDoc(planRef, newPlanState)
+        .catch(err => {
+            console.error("Failed to save workout plan", err);
+            errorEmitter.emit('permission-error', new FirestorePermissionError({
+                path: planRef.path,
+                operation: 'create',
+                requestResourceData: newPlanState
+            }));
+        });
+  }, [planRef]);
 
   const clearPlan = useCallback(() => {
-     try {
-      localStorage.removeItem(PLAN_STORAGE_KEY);
-      localStorage.removeItem(START_DATE_STORAGE_KEY);
-      localStorage.removeItem(CURRENT_DAY_OFFSET_KEY);
-      setActivePlan(null);
-      setStartDate(null);
-      setDayOffset(0);
-    } catch (error) {
-       console.error("Failed to clear workout plan from localStorage", error);
-    }
-  }, []);
+     if (!planRef) return;
+     // Clearing the plan by setting it to an empty object
+     setDoc(planRef, { plan: null, startDate: null })
+        .catch(err => {
+            console.error("Failed to clear workout plan", err);
+            errorEmitter.emit('permission-error', new FirestorePermissionError({
+                path: planRef.path,
+                operation: 'update',
+                requestResourceData: { plan: null, startDate: null }
+            }));
+        });
+  }, [planRef]);
   
   const naturalDayIndex = startDate ? differenceInDays(new Date(), parseISO(startDate)) : 0;
 
+  // This part remains client-side state, which is fine as it's just for UI navigation
   const advanceDay = useCallback(() => {
-      setDayOffset(prevOffset => {
-          const newOffset = prevOffset + 1;
-          localStorage.setItem(CURRENT_DAY_OFFSET_KEY, newOffset.toString());
-          return newOffset;
-      });
+      setDayOffset(prevOffset => prevOffset + 1);
   }, []);
 
   const regressDay = useCallback(() => {
       setDayOffset(prevOffset => {
-          // Prevent the effective day from becoming negative
-          const newOffset = (naturalDayIndex + prevOffset > 0) ? prevOffset - 1 : prevOffset;
-          localStorage.setItem(CURRENT_DAY_OFFSET_KEY, newOffset.toString());
-          return newOffset;
+          return (naturalDayIndex + prevOffset > 0) ? prevOffset - 1 : prevOffset;
       });
   }, [naturalDayIndex]);
   
   const currentDayIndex = naturalDayIndex + dayOffset;
 
   return {
-    isLoaded,
+    isLoaded: !isLoaded,
     activePlan,
     startDate,
     savePlan,

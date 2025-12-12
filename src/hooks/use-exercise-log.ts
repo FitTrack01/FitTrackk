@@ -1,72 +1,68 @@
 
 "use client";
 
-import { useState, useEffect, useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { isSameDay, parseISO } from 'date-fns';
+import { useUser, useFirestore, useCollection } from '@/firebase';
+import { collection, doc, setDoc, deleteDoc } from 'firebase/firestore';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
+import type { UserExerciseCompletion } from '@/lib/types';
 
-const STORAGE_KEY = 'fittrack-exercise-log';
+export function useExerciseLog(userId?: string) {
+  const firestore = useFirestore();
 
-// Stores a record of exerciseId to the ISO date string of completion.
-export type ExerciseLog = Record<string, string>;
-
-// This function gets all logs, not just for today.
-const getFullLog = (): ExerciseLog => {
-  try {
-    const storedLog = localStorage.getItem(STORAGE_KEY);
-    if (storedLog) {
-      return JSON.parse(storedLog);
-    }
-  } catch (error) {
-    console.error("Failed to parse exercise log from localStorage", error);
-  }
-  return {};
-};
-
-export function useExerciseLog() {
-  const [log, setLog] = useState<ExerciseLog>({});
-  const [isLoaded, setIsLoaded] = useState(false);
-
-  useEffect(() => {
-    setLog(getFullLog());
-    setIsLoaded(true);
-  }, []);
+  const logCollectionRef = useMemo(() => {
+    if (!firestore || !userId) return null;
+    return collection(firestore, `users/${userId}/exerciseCompletions`);
+  }, [firestore, userId]);
   
-  const updateLog = (newLog: ExerciseLog) => {
-     try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(newLog));
-        setLog(newLog);
-      } catch (error) {
-        console.error("Failed to save exercise log to localStorage", error);
-      }
-  }
+  const { data: log, loading: isLoaded } = useCollection<UserExerciseCompletion>(logCollectionRef);
 
   const toggleComplete = useCallback((exerciseId: string, date: Date = new Date()) => {
-    const fullLog = getFullLog();
-    const completionDateStr = fullLog[exerciseId];
+    if (!logCollectionRef) return;
     
-    // Check if the exercise was completed on the given date
-    const isCurrentlyCompletedOnDate = !!(completionDateStr && isSameDay(parseISO(completionDateStr), date));
-    
-    if (isCurrentlyCompletedOnDate) {
-      // If it's already completed for this date, un-complete it by removing the entry.
-      // This is a simplification. A more robust solution for multiple completions would store an array of dates.
-      delete fullLog[exerciseId];
+    const completionEntry = log.find(entry => 
+        entry.exerciseId === exerciseId && isSameDay(parseISO(entry.completionDate), date)
+    );
+
+    if (completionEntry) {
+      // If it's already completed for this date, un-complete it by deleting the document.
+      const docRef = doc(logCollectionRef, completionEntry.id);
+      deleteDoc(docRef)
+        .catch(error => {
+            console.error(`Failed to delete completion for exercise ${exerciseId}`, error);
+            errorEmitter.emit('permission-error', new FirestorePermissionError({
+                path: docRef.path,
+                operation: 'delete'
+            }));
+        });
+
     } else {
-      // If not completed on this date, mark it as completed for this date.
-      fullLog[exerciseId] = date.toISOString();
+      // If not completed on this date, mark it as completed by creating a new document.
+      const newCompletion: Omit<UserExerciseCompletion, 'id'> = {
+        exerciseId,
+        isCompleted: true,
+        completionDate: date.toISOString(),
+      };
+      const docRef = doc(logCollectionRef); // Create a new doc with a random ID
+      setDoc(docRef, newCompletion)
+        .catch(error => {
+            console.error(`Failed to create completion for exercise ${exerciseId}`, error);
+            errorEmitter.emit('permission-error', new FirestorePermissionError({
+                path: docRef.path,
+                operation: 'create',
+                requestResourceData: newCompletion,
+            }));
+        });
     }
-    
-    updateLog(fullLog);
-  }, []);
+  }, [log, logCollectionRef]);
   
   const isCompleted = useCallback((exerciseId: string, date: Date = new Date()) => {
-    const completionDateStr = log[exerciseId];
-    if (!completionDateStr) {
-      return false;
-    }
-    // Check if the exercise was completed on the *specific date* passed to the function.
-    return isSameDay(parseISO(completionDateStr), date);
+    return log.some(entry => 
+        entry.exerciseId === exerciseId && isSameDay(parseISO(entry.completionDate), date)
+    );
   }, [log]);
 
-  return { isLoaded, isCompleted, toggleComplete, log };
+  return { isLoaded: !isLoaded, isCompleted, toggleComplete, log };
 }

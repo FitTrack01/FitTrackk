@@ -5,8 +5,7 @@ import { useHydration } from "@/hooks/use-hydration";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { WellnessIcons } from "@/components/icons";
-import { Droplets, GlassWater, Plus, Check, RefreshCw } from "lucide-react";
+import { Droplets, Plus, RefreshCw, Loader2 } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -18,9 +17,11 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
+import { useUser } from "@/firebase";
 
 export function HydrationTracker() {
-  const { intake, addIntake, goal, percentage, isLoaded, resetIntake } = useHydration();
+  const { user } = useUser();
+  const { intake, addIntake, goal, percentage, isLoaded, resetIntake } = useHydration(user?.uid);
   const isGoalReached = intake >= goal;
 
   if (!isLoaded) {
@@ -34,7 +35,7 @@ export function HydrationTracker() {
         </CardHeader>
         <CardContent>
           <div className="h-24 flex items-center justify-center">
-            <p>Loading...</p>
+            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
           </div>
         </CardContent>
       </Card>
@@ -61,7 +62,7 @@ export function HydrationTracker() {
           <p className="text-sm text-muted-foreground">Goal: {goal}ml</p>
            <AlertDialog>
             <AlertDialogTrigger asChild>
-                <Button variant="ghost" size="icon" className="absolute top-0 right-0 text-muted-foreground hover:text-destructive">
+                <Button variant="ghost" size="icon" className="absolute top-0 right-0 text-muted-foreground hover:text-destructive" disabled={!user}>
                     <RefreshCw className="h-4 w-4" />
                 </Button>
             </AlertDialogTrigger>
@@ -83,20 +84,13 @@ export function HydrationTracker() {
         <Progress value={percentage} className="h-3 [&>div]:bg-blue-500" />
 
         <div className="grid grid-cols-2 gap-4">
-          <Button variant="outline" onClick={() => addIntake(250)} disabled={isGoalReached} className="py-6 text-lg">
+          <Button variant="outline" onClick={() => addIntake(250)} disabled={isGoalReached || !user} className="py-6 text-lg">
             <Plus className="mr-2 h-5 w-5" /> 250 ml
           </Button>
-          <Button variant="outline" onClick={() => addIntake(500)} disabled={isGoalReached} className="py-6 text-lg">
+          <Button variant="outline" onClick={() => addIntake(500)} disabled={isGoalReached || !user} className="py-6 text-lg">
             <Plus className="mr-2 h-5 w-5" /> 500 ml
           </Button>
         </div>
-        
-        {isGoalReached && (
-          <div className="flex items-center justify-center text-green-600 font-medium">
-            <Check className="mr-2 h-5 w-5" />
-            Daily Goal Reached!
-          </div>
-        )}
       </CardContent>
     </Card>
   );

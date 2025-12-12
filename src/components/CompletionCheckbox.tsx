@@ -6,9 +6,11 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { CheckCircle2, Circle } from 'lucide-react';
+import { useUser } from '@/firebase';
 
 export function CompletionCheckbox({ exerciseId, exerciseName }: { exerciseId: string, exerciseName: string }) {
-  const { isLoaded, isCompleted, toggleComplete } = useExerciseLog();
+  const { user } = useUser();
+  const { isLoaded, isCompleted, toggleComplete } = useExerciseLog(user?.uid);
 
   const completed = isCompleted(exerciseId);
 
@@ -40,6 +42,7 @@ export function CompletionCheckbox({ exerciseId, exerciseName }: { exerciseId: s
         onCheckedChange={() => toggleComplete(exerciseId)}
         aria-label={`Mark ${exerciseName} as complete`}
         className="sr-only"
+        disabled={!user}
       />
     </div>
   );

@@ -1,3 +1,4 @@
+
 export const bodyParts = ['Chest', 'Back', 'Legs', 'Arms', 'Core', 'Shoulders'] as const;
 export type BodyPart = typeof bodyParts[number];
 
@@ -19,3 +20,11 @@ export type WorkoutSet = {
   weight: number;
   date: string;
 };
+
+
+export type UserExerciseCompletion = {
+  id: string;
+  exerciseId: string;
+  isCompleted: boolean;
+  completionDate: string; // ISO Date String
+}

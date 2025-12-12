@@ -6,7 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { CheckCircle2, Play, Timer } from 'lucide-react';
+import { CheckCircle2, Play, Timer, Loader2 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
 interface DailyHabitCardProps {
@@ -69,7 +69,7 @@ export function DailyHabitCard({ habitId, title, description, icon: Icon, isComp
   if (!isLoaded) {
     return (
         <Card className="h-24 flex items-center justify-center">
-            <p>Loading...</p>
+            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
         </Card>
     );
   }

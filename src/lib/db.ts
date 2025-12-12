@@ -1,51 +1,26 @@
 
-import { firestore } from '@/firebase';
-import { collection, getDocs, doc, getDoc, setDoc } from 'firebase/firestore';
+import { exercises as staticExercises } from './data';
 import type { Exercise } from './types';
 
-// Helper to convert Firestore doc data to Exercise type
-function toExercise(doc: any): Exercise {
-  const data = doc.data();
-  return {
-    id: doc.id,
-    ...data,
-  } as Exercise;
-}
+// This file now uses the static data from data.ts instead of fetching from Firestore.
+// This simplifies the app and removes a source of potential Firestore errors.
 
 export async function getExercises(): Promise<Exercise[]> {
-  try {
-    const exercisesCol = collection(firestore, 'exercises');
-    const exercisesSnapshot = await getDocs(exercisesCol);
-    const exercisesList = exercisesSnapshot.docs.map(doc => toExercise(doc));
-    return exercisesList;
-  } catch (error) {
-    console.error("Error fetching exercises:", error);
-    return [];
-  }
+  // Return a promise to maintain the async signature
+  return Promise.resolve(staticExercises);
 }
 
 export async function getExercise(id: string): Promise<Exercise | null> {
-  try {
-    const exerciseRef = doc(firestore, 'exercises', id);
-    const exerciseSnap = await getDoc(exerciseRef);
-    if (exerciseSnap.exists()) {
-      return toExercise(exerciseSnap);
-    }
-    return null;
-  } catch (error) {
-    console.error(`Error fetching exercise ${id}:`, error);
-    return null;
-  }
+  const exercise = staticExercises.find((ex) => ex.id === id);
+  return Promise.resolve(exercise || null);
 }
 
+// The addExercise function is no longer needed as we are using a static list.
+// If it were needed, it would look something like this, but would not persist
+// without a proper backend.
+/*
 export async function addExercise(exercise: Exercise): Promise<void> {
-    try {
-        const exerciseRef = doc(firestore, 'exercises', exercise.id);
-        await setDoc(exerciseRef, exercise);
-    } catch (error) {
-        console.error(`Error adding exercise ${exercise.id}:`, error);
-        throw error; // Re-throw the error to be handled by the caller
-    }
+    staticExercises.push(exercise);
+    return Promise.resolve();
 }
-
-    
+*/

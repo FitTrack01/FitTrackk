@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect, useMemo } from 'react';
@@ -40,6 +41,7 @@ export function BreathingExercise() {
   useEffect(() => {
     // Reset when the exercise type changes
     resetAnimation();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedExercise]);
 
   useEffect(() => {
@@ -118,7 +120,7 @@ export function BreathingExercise() {
                     ))}
                 </div>
 
-                <div className="flex items-center space-x-4 pt-8">
+                <div className="flex items-center justify-center space-x-4 pt-8">
                   <Button onClick={toggleAnimation} size="lg" className="bg-purple-600 hover:bg-purple-700 text-white rounded-full w-24">
                     {isAnimating ? <Pause className="mr-2 h-5 w-5" /> : <Play className="mr-2 h-5 w-5" />}
                     {isAnimating ? 'Pause' : 'Start'}

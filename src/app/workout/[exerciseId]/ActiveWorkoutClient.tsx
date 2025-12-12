@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from 'next/link';
@@ -5,7 +6,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import type { Exercise, WorkoutSet } from '@/lib/types';
+import type { Exercise } from '@/lib/types';
 import { useSetHistory } from '@/hooks/use-set-history';
 import { Button } from '@/components/ui/button';
 import {
@@ -21,6 +22,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { ArrowLeft, Loader2, Trophy } from 'lucide-react';
 import { SetHistory } from './SetHistory';
 import { Separator } from '@/components/ui/separator';
+import { useUser } from '@/firebase';
 
 const formSchema = z.object({
   reps: z.coerce.number().min(1, 'Reps must be at least 1.'),
@@ -30,7 +32,8 @@ const formSchema = z.object({
 type FormValues = z.infer<typeof formSchema>;
 
 export function ActiveWorkoutClient({ exercise }: { exercise: Exercise }) {
-  const { isLoaded, sets, addSet, bestSet } = useSetHistory(exercise.id);
+  const { user } = useUser();
+  const { isLoaded, sets, addSet, bestSet } = useSetHistory(user?.uid, exercise.id);
   const [isLoading, setIsLoading] = useState(false);
 
   const form = useForm<FormValues>({
@@ -42,6 +45,7 @@ export function ActiveWorkoutClient({ exercise }: { exercise: Exercise }) {
   });
 
   async function onSubmit(values: FormValues) {
+    if (!user) return;
     setIsLoading(true);
     addSet({
       exerciseId: exercise.id,
@@ -127,7 +131,7 @@ export function ActiveWorkoutClient({ exercise }: { exercise: Exercise }) {
                       )}
                     />
                   </div>
-                  <Button type="submit" disabled={isLoading} className="w-full">
+                  <Button type="submit" disabled={isLoading || !user} className="w-full">
                     {isLoading ? (
                       <>
                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />

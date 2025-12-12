@@ -5,15 +5,17 @@ import { useExerciseLog } from "@/hooks/use-exercise-log";
 import { getExercises } from "@/lib/data";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import Link from "next/link";
-import { CheckCircle2 } from "lucide-react";
-import { isToday } from "date-fns";
+import { CheckCircle2, Loader2 } from "lucide-react";
+import { isToday, parseISO } from "date-fns";
+import { useUser } from "@/firebase";
 
 export function CompletedExercises() {
-  const { isLoaded, log } = useExerciseLog();
+  const { user } = useUser();
+  const { isLoaded, log } = useExerciseLog(user?.uid);
   const exercises = getExercises();
 
   const completedToday = exercises.filter(ex => {
-    const completionDate = log[ex.id];
+    const completionDate = log.find(item => item.exerciseId === ex.id)?.completionDate;
     return completionDate && isToday(new Date(completionDate));
   });
 
@@ -23,8 +25,8 @@ export function CompletedExercises() {
             <CardHeader>
                 <CardTitle>Today's Progress</CardTitle>
             </CardHeader>
-            <CardContent>
-                <p className="text-muted-foreground">Loading your progress...</p>
+            <CardContent className="h-24 flex items-center justify-center">
+                <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
             </CardContent>
         </Card>
     );
@@ -71,5 +73,3 @@ export function CompletedExercises() {
     </Card>
   );
 }
-
-    

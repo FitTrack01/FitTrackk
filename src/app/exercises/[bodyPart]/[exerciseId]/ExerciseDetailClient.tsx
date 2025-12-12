@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from 'next/link';
@@ -9,19 +10,14 @@ import { Card, CardContent } from '@/components/ui/card';
 import { ArrowLeft, PlayCircle, Repeat, Target, Dumbbell } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
 import { CompletionCheckbox } from '@/components/CompletionCheckbox';
-import dynamic from 'next/dynamic';
-import { Skeleton } from '@/components/ui/skeleton';
 
 export function ExerciseDetailClient({ exercise }: { exercise: Exercise }) {
   const videoPlaceholder = placeholderImages.find(img => img.id === 'video-placeholder');
   
-  const isInstagramReel = exercise.videoUrl && exercise.videoUrl.includes('instagram.com/reel/');
   const isDirectVideo = exercise.videoUrl && (exercise.videoUrl.endsWith('.mp4') || exercise.videoUrl.includes('imagekit.io'));
   
   let embedUrl: string | null = null;
-  if (isInstagramReel) {
-    embedUrl = exercise.videoUrl!.replace('/reel/', '/embed/');
-  } else if (exercise.videoUrl && (exercise.videoUrl.startsWith('https://www.youtube.com/embed/') || exercise.videoUrl.startsWith('https://www.screenpal.com/player/'))) {
+  if (exercise.videoUrl && (exercise.videoUrl.startsWith('https://www.youtube.com/embed/') || exercise.videoUrl.startsWith('https://www.screenpal.com/player/'))) {
     // This will handle YouTube, ScreenPal, etc.
     embedUrl = exercise.videoUrl;
   }

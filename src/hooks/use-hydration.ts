@@ -1,68 +1,66 @@
 
 "use client";
 
-import { useState, useEffect, useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { isToday, parseISO } from 'date-fns';
-
-const HYDRATION_STORAGE_KEY = 'fittrack-hydration';
+import { useFirestore, useDoc } from '@/firebase';
+import { doc, setDoc } from 'firebase/firestore';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 type HydrationState = {
+  id: string; // The user's UID
   intake: number;
   date: string; // ISO date string
 };
 
 const DAILY_GOAL = 2000; // 2000ml goal
 
-export function useHydration() {
-  const [intake, setIntake] = useState(0);
-  const [isLoaded, setIsLoaded] = useState(false);
+export function useHydration(userId?: string) {
+  const firestore = useFirestore();
   const goal = DAILY_GOAL;
 
-  useEffect(() => {
-    try {
-      const storedState = localStorage.getItem(HYDRATION_STORAGE_KEY);
-      if (storedState) {
-        const parsedState: HydrationState = JSON.parse(storedState);
-        // Reset if it's a new day
-        if (isToday(parseISO(parsedState.date))) {
-          setIntake(parsedState.intake);
-        } else {
-          // It's a new day, so we reset
-          localStorage.removeItem(HYDRATION_STORAGE_KEY);
-        }
-      }
-    } catch (error) {
-      console.error("Failed to parse hydration state from localStorage", error);
-    }
-    setIsLoaded(true);
-  }, []);
+  const hydrationRef = useMemo(() => {
+      if (!firestore || !userId) return null;
+      // We use a consistent document ID for the daily state.
+      // 'daily' is fine since the date is stored inside the document.
+      return doc(firestore, `users/${userId}/hydration/daily`);
+  }, [firestore, userId]);
+  
+  const { data: hydrationState, loading: isLoaded } = useDoc<HydrationState>(hydrationRef);
 
-  const saveState = (newIntake: number) => {
-    try {
-      const state: HydrationState = {
-        intake: newIntake,
-        date: new Date().toISOString(),
-      };
-      localStorage.setItem(HYDRATION_STORAGE_KEY, JSON.stringify(state));
-    } catch (error) {
-      console.error("Failed to save hydration state to localStorage", error);
-    }
-  };
+  // Check if the loaded state is from today, otherwise treat as 0.
+  const todaysIntake = (hydrationState?.date && isToday(parseISO(hydrationState.date))) ? hydrationState.intake : 0;
+
+  const updateIntake = useCallback((newIntake: number) => {
+    if (!hydrationRef) return;
+    
+    const newState: HydrationState = {
+      id: 'daily',
+      intake: newIntake,
+      date: new Date().toISOString(),
+    };
+
+    setDoc(hydrationRef, newState, { merge: true })
+      .catch((error) => {
+        console.error(`Failed to update hydration`, error);
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
+            path: hydrationRef.path,
+            operation: 'update',
+            requestResourceData: newState,
+        }));
+      });
+  }, [hydrationRef]);
 
   const addIntake = useCallback((amount: number) => {
-    setIntake(prevIntake => {
-      const newIntake = prevIntake + amount;
-      saveState(newIntake);
-      return newIntake;
-    });
-  }, []);
+    updateIntake(todaysIntake + amount);
+  }, [todaysIntake, updateIntake]);
   
   const resetIntake = useCallback(() => {
-    setIntake(0);
-    saveState(0);
-  }, []);
+    updateIntake(0);
+  }, [updateIntake]);
 
-  const percentage = (intake / goal) * 100;
+  const percentage = (todaysIntake / goal) * 100;
 
-  return { intake, addIntake, resetIntake, goal, percentage, isLoaded };
+  return { intake: todaysIntake, addIntake, resetIntake, goal, percentage, isLoaded: !isLoaded };
 }

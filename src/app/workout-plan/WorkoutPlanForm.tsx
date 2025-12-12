@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -9,7 +9,6 @@ import { Button } from '@/components/ui/button';
 import {
   Form,
   FormControl,
-  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -19,12 +18,12 @@ import { Input } from '@/components/ui/input';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { getWorkoutPlan } from '@/ai/flows/get-workout-plan';
-import type { WorkoutPlan } from '@/ai/flows/get-workout-plan';
 import { useWorkoutPlan } from '@/hooks/use-workout-plan';
 import { useExerciseLog } from '@/hooks/use-exercise-log';
 import { Loader2, ArrowRight, SkipForward, CheckCircle2, PartyPopper, SkipBack } from 'lucide-react';
 import Link from 'next/link';
 import { addDays, parseISO } from 'date-fns';
+import { useUser } from '@/firebase';
 
 const formSchema = z.object({
   height: z.coerce.number().positive('Height must be a positive number.'),
@@ -36,6 +35,7 @@ const formSchema = z.object({
 type FormValues = z.infer<typeof formSchema>;
 
 export function WorkoutPlanForm() {
+  const { user } = useUser();
   const {
     activePlan,
     isLoaded,
@@ -45,9 +45,9 @@ export function WorkoutPlanForm() {
     startDate,
     advanceDay,
     regressDay,
-  } = useWorkoutPlan();
+  } = useWorkoutPlan(user?.uid);
   
-  const { isCompleted, isLoaded: isLogLoaded } = useExerciseLog();
+  const { isCompleted, isLoaded: isLogLoaded } = useExerciseLog(user?.uid);
 
   const [bmi, setBmi] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(false);

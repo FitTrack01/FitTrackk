@@ -1,77 +1,67 @@
 
 "use client";
 
-import { useState, useEffect, useCallback } from 'react';
+import { useMemo, useCallback } from 'react';
 import type { WorkoutSet } from '@/lib/types';
+import { useFirestore, useCollection, useUser } from '@/firebase';
+import { collection, doc, addDoc, serverTimestamp, query, where } from 'firebase/firestore';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 import { useExerciseLog } from './use-exercise-log';
-import { setHistoryEmitter } from '@/lib/events';
 
-// This hook will manage workout set history in local storage for now.
-// Later, it can be updated to use Firebase for persistent storage.
+export function useSetHistory(userId?: string, exerciseId?: string) {
+  const firestore = useFirestore();
+  const { isCompleted, toggleComplete } = useExerciseLog(userId);
 
-const getStorageKey = (exerciseId: string) => `fittrack-set-history-${exerciseId}`;
+  const setsCollectionRef = useMemo(() => {
+    if (!firestore || !userId) return null;
+    return collection(firestore, `users/${userId}/workoutSets`);
+  }, [firestore, userId]);
 
-export function useSetHistory(exerciseId: string) {
-  const [sets, setSets] = useState<WorkoutSet[]>([]);
-  const [isLoaded, setIsLoaded] = useState(false);
-  const [bestSet, setBestSet] = useState<WorkoutSet | null>(null);
-  const { toggleComplete, isCompleted } = useExerciseLog();
+  const setsQuery = useMemo(() => {
+    if (!setsCollectionRef || !exerciseId) return null;
+    return query(setsCollectionRef, where("exerciseId", "==", exerciseId));
+  }, [setsCollectionRef, exerciseId]);
+  
+  const { data: sets, loading: isLoaded } = useCollection<WorkoutSet>(setsQuery);
 
-  useEffect(() => {
-    try {
-      const storedSets = localStorage.getItem(getStorageKey(exerciseId));
-      if (storedSets) {
-        const parsedSets: WorkoutSet[] = JSON.parse(storedSets);
-        setSets(parsedSets);
-        
-        // Determine the best set (e.g., highest weight, then most reps)
-        const sortedSets = [...parsedSets].sort((a, b) => {
-            if (a.weight !== b.weight) {
-                return b.weight - a.weight;
-            }
-            return b.reps - a.reps;
-        });
-
-        if (sortedSets.length > 0) {
-            setBestSet(sortedSets[0]);
+  const bestSet = useMemo(() => {
+    if (!sets || sets.length === 0) return null;
+    // Determine the best set (e.g., highest weight, then most reps)
+    return [...sets].sort((a, b) => {
+        if (a.weight !== b.weight) {
+            return b.weight - a.weight;
         }
-      }
-    } catch (error) {
-      console.error("Failed to parse set history from localStorage", error);
-    }
-    setIsLoaded(true);
-  }, [exerciseId]);
+        return b.reps - a.reps;
+    })[0];
+  }, [sets]);
+
 
   const addSet = useCallback((newSet: Omit<WorkoutSet, 'id' | 'date'>) => {
-    setSets(prevSets => {
-      const workoutSet: WorkoutSet = {
-        ...newSet,
-        id: new Date().toISOString() + Math.random(), // Simple unique ID
-        date: new Date().toISOString(),
-      };
-      
-      const newSets = [...prevSets, workoutSet];
-      
-      try {
-        localStorage.setItem(getStorageKey(exerciseId), JSON.stringify(newSets));
+    if (!setsCollectionRef || !exerciseId) return;
+
+    const workoutSet = {
+      ...newSet,
+      date: new Date().toISOString(), // Use client-side timestamp for consistency in sorting
+    };
+    
+    addDoc(setsCollectionRef, workoutSet)
+      .then(() => {
         // Automatically mark the exercise as completed for today if it's not already
         if (!isCompleted(exerciseId)) {
           toggleComplete(exerciseId);
         }
-        // Emit an event to notify other components
-        setHistoryEmitter.emit('setLogged');
-      } catch (error) {
-        console.error("Failed to save set history to localStorage", error);
-      }
-      
-      // Update best set if necessary
-      if (!bestSet || workoutSet.weight > bestSet.weight || (workoutSet.weight === bestSet.weight && workoutSet.reps > bestSet.reps)) {
-          setBestSet(workoutSet);
-      }
+      })
+      .catch((error) => {
+        console.error("Failed to save set history to Firestore", error);
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
+            path: setsCollectionRef.path,
+            operation: 'create',
+            requestResourceData: workoutSet,
+        }));
+      });
 
-      return newSets;
-    });
-  }, [exerciseId, bestSet, toggleComplete, isCompleted]);
+  }, [setsCollectionRef, exerciseId, isCompleted, toggleComplete]);
 
-  return { isLoaded, sets, addSet, bestSet };
+  return { isLoaded: !isLoaded, sets, addSet, bestSet };
 }

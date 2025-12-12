@@ -7,8 +7,9 @@ import { useAllSetHistory } from '@/hooks/use-all-set-history';
 import { getExerciseById } from '@/lib/data';
 import type { BodyPart } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { format, parseISO } from 'date-fns';
+import { format, parseISO, startOfToday, endOfToday } from 'date-fns';
 import { Loader2 } from 'lucide-react';
+import { useUser } from '@/firebase';
 
 type ChartData = {
   date: string;
@@ -30,12 +31,21 @@ const bodyPartColors: Record<BodyPart, string> = {
 };
 
 export function BodyGroupVolumeChart() {
-  const { allSets, isLoaded } = useAllSetHistory();
+  const { user } = useUser();
+  const { allSets, isLoaded } = useAllSetHistory(user?.uid);
 
   const data = useMemo(() => {
     const volumeByDateAndGroup: { [date: string]: Partial<Record<BodyPart, number>> } = {};
 
-    allSets.forEach(set => {
+    const todayStart = startOfToday();
+    const todayEnd = endOfToday();
+
+    const todaysSets = allSets.filter(set => {
+        const setDate = parseISO(set.date);
+        return setDate >= todayStart && setDate <= todayEnd;
+    });
+
+    todaysSets.forEach(set => {
       const exercise = getExerciseById(set.exerciseId);
       if (exercise) {
         const date = format(parseISO(set.date), 'MMM dd');

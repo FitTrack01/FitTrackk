@@ -6,18 +6,21 @@ import { getExercises } from "@/lib/data";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { format, parseISO, compareDesc } from "date-fns";
 import type { Exercise } from "@/lib/types";
+import { Loader2 } from "lucide-react";
+import { useUser } from "@/firebase";
 
 export function TrackingHistory() {
-  const { isLoaded, log } = useExerciseLog();
+  const { user } = useUser();
+  const { isLoaded, log } = useExerciseLog(user?.uid);
   const exercises = getExercises();
 
-  const completedExercises = Object.entries(log)
-    .map(([exerciseId, isoDate]) => {
-      const exercise = exercises.find(ex => ex.id === exerciseId);
-      return exercise ? { ...exercise, completedAt: parseISO(isoDate) } : null;
+  const completedExercises = log
+    .map(item => {
+      const exercise = exercises.find(ex => ex.id === item.exerciseId);
+      return exercise ? { ...exercise, completedAt: parseISO(item.completionDate) } : null;
     })
     .filter((ex): ex is Exercise & { completedAt: Date } => ex !== null)
-    .sort((a, b) => compareDesc(a!.completedAt, b!.completedAt));
+    .sort((a, b) => compareDesc(a.completedAt, b.completedAt));
     
   if (!isLoaded) {
     return (
@@ -25,8 +28,8 @@ export function TrackingHistory() {
         <CardHeader>
             <CardTitle>Your Activity</CardTitle>
         </CardHeader>
-        <CardContent>
-          <p className="text-muted-foreground">Loading history...</p>
+        <CardContent className="h-64 flex items-center justify-center">
+            <Loader2 className="h-8 w-8 animate-spin" />
         </CardContent>
       </Card>
     );
@@ -72,5 +75,3 @@ export function TrackingHistory() {
     </Card>
   );
 }
-
-    
