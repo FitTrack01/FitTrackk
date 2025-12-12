@@ -46,7 +46,7 @@ export async function getWorkoutPlan(input: GetWorkoutPlanInput): Promise<Workou
 }
 
 // Pass the list of available exercises to the prompt
-const exerciseListForPrompt = exercises.map(e => `- ${e.id} (Name: ${e.name}, Targets: ${e.bodyPart}, Sets: ${e.sets}, Reps: ${e.reps})`).join('\n');
+const exerciseListForPrompt = exercises.map(e => `- ${e.id} (Name: ${e.name}, Targets: ${e.bodyPart})`).join('\n');
 
 const prompt = ai.definePrompt({
   name: 'getWorkoutPlanPrompt',
@@ -68,8 +68,7 @@ Your instructions for each goal are:
 - When the user's goal is 'improve_fitness', provide a balanced 7-day routine with a variety of exercises targeting different muscle groups, including at least one full-body day and rest days.
 
 Select 4-5 exercises for each workout day. Ensure the exercise IDs you return are valid and exist in the provided list.
-For each exercise in the plan, you MUST provide the correct 'id', 'name', 'bodyPart', 'sets', and 'reps' from the list.
-The 'day' property for each workout day should be descriptive (e.g., "Day 1 - Push Day", "Day 2 - Pull Day", "Day 3 - Leg Day", "Day 4 - Rest").
+For each exercise in the plan, you MUST provide the correct 'id', 'name', and 'bodyPart'. You can decide on the 'sets' and 'reps' based on the user's goal, but make them reasonable.
 
 Provide a brief, encouraging summary for the user about their new plan.
 
@@ -103,19 +102,22 @@ const getWorkoutPlanFlow = ai.defineFlow(
     
     // Basic validation to ensure the AI returns a 7-day plan
     if (output.days?.length !== 7) {
+        // If the plan is not 7 days, we can still try to use it, but log a warning.
         console.warn(`AI returned a plan with ${output.days?.length || 0} days. This might be an incomplete plan.`);
     }
     
-    // Post-generation validation to ensure all exercise IDs are correct
+    // Post-generation validation to ensure all exercise IDs are correct and data is consistent.
     const validatedDays = output.days.map(day => {
         const validatedExercises = day.exercises.map(ex => {
             // Find the original exercise from our data to prevent hallucinated data
             const originalExercise = exercises.find(e => e.id === ex.id);
             if (!originalExercise) {
-                // If the AI returned an invalid exercise ID, we just skip it
+                // If the AI returned an invalid exercise ID, we just skip it instead of failing.
+                console.warn(`AI returned an invalid exercise ID: ${ex.id}. Skipping.`);
                 return null;
             }
-            // Return the data from our trusted source, not the AI's potentially inconsistent output
+            // Return the data from our trusted source, not the AI's potentially inconsistent output.
+            // This ensures the sets and reps are always what we have defined in `data.ts`.
             return { 
                 id: originalExercise.id,
                 name: originalExercise.name,
@@ -123,7 +125,7 @@ const getWorkoutPlanFlow = ai.defineFlow(
                 sets: originalExercise.sets,
                 reps: originalExercise.reps,
             };
-        }).filter((ex): ex is {id: string; name: string; bodyPart: BodyPart; sets: number; reps: string} => ex !== null); // Filter out nulls
+        }).filter((ex): ex is {id: string; name: string; bodyPart: BodyPart; sets: number; reps: string} => ex !== null); // Filter out nulls (invalid exercises)
 
         return { ...day, exercises: validatedExercises };
     });
