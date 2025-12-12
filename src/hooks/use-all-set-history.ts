@@ -19,7 +19,7 @@ export function useAllSetHistory(userId?: string) {
     );
   }, [firestore, userId]);
   
-  const { data: todaysSets, loading: isLoaded } = useCollection<WorkoutSet>(setsQuery);
+  const { data: todaysSets, loading: isLoaded, error } = useCollection<WorkoutSet>(setsQuery);
 
   return { isLoaded: !isLoaded, todaysSets };
 }
