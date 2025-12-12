@@ -119,7 +119,11 @@ const getWorkoutPlanFlow = ai.defineFlow(
         return { ...output, days: validatedDays };
 
     } catch (e: any) {
-        // Re-throw the original error message for better debugging in the UI
+        // Throw a user-friendly error for rate-limiting.
+        if (e.message?.includes('429')) {
+            throw new Error('The workout generator is experiencing high demand. Please try again in a minute.');
+        }
+        // Re-throw other errors with the original message for better debugging.
         throw new Error(e.message || 'Failed to generate a workout plan due to an unexpected error. Please try again.');
     }
   }
