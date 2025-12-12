@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import type { WorkoutPlan } from '@/ai/flows/get-workout-plan';
 import { differenceInDays, parseISO } from 'date-fns';
 import { useFirestore, useDoc } from '@/firebase';
