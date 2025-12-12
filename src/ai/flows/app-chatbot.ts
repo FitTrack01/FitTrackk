@@ -68,7 +68,7 @@ const chatWithBotFlow = ai.defineFlow(
       }
     }
   },
-  async (input, streamingCallback, context) => {
+  async (input) => {
     try {
       const { output } = await prompt({ ...input, exercises: exerciseListForPrompt });
       if (output) {
@@ -76,15 +76,13 @@ const chatWithBotFlow = ai.defineFlow(
       }
       throw new Error("I'm sorry, I couldn't come up with a response. Please try rephrasing your question.");
     } catch (e: any) {
-      const lastError = context.flow.state.lastError;
-      if (lastError) {
-        if (lastError.message?.includes('429')) {
+        // Check error message for specific codes and throw user-friendly messages.
+        if (e.message?.includes('429')) {
             throw new Error('You have exceeded the current quota for the chatbot. Please wait a moment and try again.');
         }
-        if (lastError.message?.includes('503')) {
+        if (e.message?.includes('503')) {
             throw new Error('The chatbot is currently at capacity. Please try again in a few moments.');
         }
-      }
       // Re-throw other errors with a generic message.
       throw new Error("I'm sorry, but I'm having trouble connecting right now. Please try again later.");
     }

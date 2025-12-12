@@ -93,7 +93,7 @@ const getWorkoutPlanFlow = ai.defineFlow(
         }
     }
   },
-  async (input, streamingCallback, context) => {
+  async (input) => {
     try {
       const { output } = await prompt({ ...input, exercises: exerciseListForPrompt });
 
@@ -133,14 +133,12 @@ const getWorkoutPlanFlow = ai.defineFlow(
       return { ...output, days: validatedDays };
 
     } catch (e: any) {
-        const lastError = context.flow.state.lastError;
-        if (lastError) {
-          if (lastError.message?.includes('429')) {
-              throw new Error('The workout generator is experiencing high demand. Please try again in a minute.');
-          }
-          if (lastError.message?.includes('503')) {
-              throw new Error('The workout generator is currently at capacity. Please try again in a few moments.');
-          }
+        // Check error message for specific codes and throw user-friendly messages.
+        if (e.message?.includes('429')) {
+            throw new Error('The workout generator is experiencing high demand. Please try again in a minute.');
+        }
+        if (e.message?.includes('503')) {
+            throw new Error('The workout generator is currently at capacity. Please try again in a few moments.');
         }
         // Re-throw other errors with the original message for better debugging.
         throw new Error(e.message || 'Failed to generate a workout plan due to an unexpected error. Please try again.');
