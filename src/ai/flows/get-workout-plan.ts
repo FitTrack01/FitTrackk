@@ -93,43 +93,57 @@ const getWorkoutPlanFlow = ai.defineFlow(
         }
     }
   },
-  async (input) => {
-    const { output } = await prompt({ ...input, exercises: exerciseListForPrompt });
+  async (input, streamingCallback, context) => {
+    try {
+      const { output } = await prompt({ ...input, exercises: exerciseListForPrompt });
 
-    if (!output) {
-        throw new Error("Failed to generate a workout plan. The AI returned an empty response.");
+      if (!output) {
+          throw new Error("Failed to generate a workout plan. The AI returned an empty response.");
+      }
+      
+      // Basic validation to ensure the AI returns a 7-day plan
+      if (output.days?.length !== 7) {
+          // If the plan is not 7 days, we can still try to use it, but log a warning.
+          console.warn(`AI returned a plan with ${output.days?.length || 0} days. This might be an incomplete plan.`);
+      }
+      
+      // Post-generation validation to ensure all exercise IDs are correct and data is consistent.
+      const validatedDays = output.days.map(day => {
+          const validatedExercises = day.exercises.map(ex => {
+              // Find the original exercise from our data to prevent hallucinated data
+              const originalExercise = exercises.find(e => e.id === ex.id);
+              if (!originalExercise) {
+                  // If the AI returned an invalid exercise ID, we just skip it instead of failing.
+                  console.warn(`AI returned an invalid exercise ID: ${ex.id}. Skipping.`);
+                  return null;
+              }
+              // Return the data from our trusted source, not the AI's potentially inconsistent output.
+              return { 
+                  id: originalExercise.id,
+                  name: originalExercise.name,
+                  bodyPart: originalExercise.bodyPart as BodyPart,
+                  sets: ex.sets, // Keep the AI's suggested sets/reps
+                  reps: ex.reps,
+              };
+          }).filter((ex): ex is {id: string; name: string; bodyPart: BodyPart; sets: number; reps: string} => ex !== null); // Filter out nulls (invalid exercises)
+
+          return { ...day, exercises: validatedExercises };
+      });
+
+      return { ...output, days: validatedDays };
+
+    } catch (e: any) {
+        const lastError = context.flow.state.lastError;
+        if (lastError) {
+          if (lastError.message?.includes('429')) {
+              throw new Error('The workout generator is experiencing high demand. Please try again in a minute.');
+          }
+          if (lastError.message?.includes('503')) {
+              throw new Error('The workout generator is currently at capacity. Please try again in a few moments.');
+          }
+        }
+        // Re-throw other errors with the original message for better debugging.
+        throw new Error(e.message || 'Failed to generate a workout plan due to an unexpected error. Please try again.');
     }
-    
-    // Basic validation to ensure the AI returns a 7-day plan
-    if (output.days?.length !== 7) {
-        // If the plan is not 7 days, we can still try to use it, but log a warning.
-        console.warn(`AI returned a plan with ${output.days?.length || 0} days. This might be an incomplete plan.`);
-    }
-    
-    // Post-generation validation to ensure all exercise IDs are correct and data is consistent.
-    const validatedDays = output.days.map(day => {
-        const validatedExercises = day.exercises.map(ex => {
-            // Find the original exercise from our data to prevent hallucinated data
-            const originalExercise = exercises.find(e => e.id === ex.id);
-            if (!originalExercise) {
-                // If the AI returned an invalid exercise ID, we just skip it instead of failing.
-                console.warn(`AI returned an invalid exercise ID: ${ex.id}. Skipping.`);
-                return null;
-            }
-            // Return the data from our trusted source, not the AI's potentially inconsistent output.
-            // This ensures the sets and reps are always what we have defined in `data.ts`.
-            return { 
-                id: originalExercise.id,
-                name: originalExercise.name,
-                bodyPart: originalExercise.bodyPart as BodyPart,
-                sets: originalExercise.sets,
-                reps: originalExercise.reps,
-            };
-        }).filter((ex): ex is {id: string; name: string; bodyPart: BodyPart; sets: number; reps: string} => ex !== null); // Filter out nulls (invalid exercises)
-
-        return { ...day, exercises: validatedExercises };
-    });
-
-    return { ...output, days: validatedDays };
   }
 );
