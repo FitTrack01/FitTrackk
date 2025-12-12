@@ -41,7 +41,7 @@ Here is what the FitTrack app has to offer:
 - **Workout Plan**: Generates a personalized 7-day workout plan based on the user's BMI and fitness goals (lose weight, build muscle, or improve fitness). The plan includes specific exercises, sets, and reps.
 - **Progress Tracking**: Allows users to see their workout history, including which exercises they've completed and when. It also shows performance over time with a chart for total workout volume.
 - **Manual Workout**: Users can browse exercises by muscle group (Chest, Back, Legs, Arms, Core, Shoulders) and view detailed instructions and videos for each.
-- **Daily Wellness**: Helps users track daily habits like water intake (Hydration Tracker) and mindfulness moments.
+- **Daily Wellness**: Helps users to track daily habits like water intake (Hydration Tracker) and mindfulness moments.
 - **Login/Sign Up**: Users can create an account to save their progress and data.
 
 Here is a list of all the exercises available in the app:
