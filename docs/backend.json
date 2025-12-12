@@ -27,11 +27,6 @@
           "type": "string",
           "description": "URL of the video demonstrating the exercise.",
           "format": "uri"
-        },
-        "instagramReelUrl": {
-          "type": "string",
-          "description": "URL of a related Instagram Reel for visual guidance.",
-          "format": "uri"
         }
       },
       "required": [
