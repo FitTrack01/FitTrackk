@@ -97,18 +97,15 @@ const getWorkoutPlanFlow = ai.defineFlow(
     try {
       const { output } = await prompt({ ...input, exercises: exerciseListForPrompt });
 
-      if (!output) {
-          throw new Error("Failed to generate a workout plan. The AI returned an empty response.");
-      }
-      
-      // Basic validation to ensure the AI returns a 7-day plan
-      if (output.days?.length !== 7) {
-          // If the plan is not 7 days, we can still try to use it, but log a warning.
-          console.warn(`AI returned a plan with ${output.days?.length || 0} days. This might be an incomplete plan.`);
+      if (!output || !output.days) {
+          throw new Error("Failed to generate a workout plan. The AI returned an empty or invalid response.");
       }
       
       // Post-generation validation to ensure all exercise IDs are correct and data is consistent.
       const validatedDays = output.days.map(day => {
+          if (!day.exercises) {
+            return { ...day, exercises: [] };
+          }
           const validatedExercises = day.exercises.map(ex => {
               // Find the original exercise from our data to prevent hallucinated data
               const originalExercise = exercises.find(e => e.id === ex.id);
@@ -129,8 +126,16 @@ const getWorkoutPlanFlow = ai.defineFlow(
 
           return { ...day, exercises: validatedExercises };
       });
+      
+      // Ensure the plan always has 7 days, padding with rest days if necessary.
+      while (validatedDays.length < 7) {
+        validatedDays.push({
+          day: `Day ${validatedDays.length + 1} - Rest`,
+          exercises: [],
+        });
+      }
 
-      return { ...output, days: validatedDays };
+      return { ...output, days: validatedDays.slice(0, 7) }; // Ensure it's exactly 7 days
 
     } catch (e: any) {
         // Check error message for specific codes and throw user-friendly messages.
