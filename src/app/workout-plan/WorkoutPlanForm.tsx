@@ -92,11 +92,13 @@ export function WorkoutPlanForm() {
       savePlan(plan);
     } catch (e: any) {
       console.error(e);
-      if (e.message?.includes('429')) {
-        setError('The workout generator is experiencing high demand. Please try again in a minute.');
-      } else {
-        setError(e.message || 'An unknown error occurred while generating the plan. Please try again.');
+      let errorMessage = 'An unknown error occurred while generating the plan. Please try again.';
+       if (e.message?.includes('429') || e.message?.includes('503')) {
+        errorMessage = 'The workout generator is experiencing high demand or is temporarily unavailable. Please try again in a minute.';
+      } else if (e.message) {
+        errorMessage = e.message;
       }
+      setError(errorMessage);
     } finally {
       setIsLoading(false);
     }

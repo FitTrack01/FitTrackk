@@ -58,6 +58,15 @@ const chatWithBotFlow = ai.defineFlow(
     name: 'chatWithBotFlow',
     inputSchema: ChatWithBotInputSchema,
     outputSchema: ChatWithBotOutputSchema,
+    config: {
+      retries: {
+        maxAttempts: 3,
+        backoff: {
+            delay: '2s',
+            multiplier: 2,
+        },
+      }
+    }
   },
   async (input) => {
     const { output } = await prompt({ ...input, exercises: exerciseListForPrompt });

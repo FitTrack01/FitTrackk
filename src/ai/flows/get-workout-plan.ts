@@ -84,6 +84,15 @@ const getWorkoutPlanFlow = ai.defineFlow(
     name: 'getWorkoutPlanFlow',
     inputSchema: GetWorkoutPlanInputSchema,
     outputSchema: WorkoutPlanSchema,
+    config: {
+        retries: {
+            maxAttempts: 3,
+            backoff: {
+                delay: '2s',
+                multiplier: 2,
+            },
+        }
+    }
   },
   async (input) => {
     const { output } = await prompt({ ...input, exercises: exerciseListForPrompt });
