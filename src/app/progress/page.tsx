@@ -1,9 +1,11 @@
+
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { CompletedExercises } from '@/components/CompletedExercises';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { DynamicTrackingHistory } from '@/components/DynamicTrackingHistory';
+import { BodyGroupVolumeChart } from '@/components/BodyGroupVolumeChart';
 
 
 export default function ProgressPage() {
@@ -26,9 +28,12 @@ export default function ProgressPage() {
             <TabsTrigger value="history" className="text-base py-2.5 rounded-full data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-lg">History</TabsTrigger>
           </TabsList>
           
-          <TabsContent value="today">
+          <TabsContent value="today" className="space-y-8">
             <section id="completed-exercises" className="pb-6">
                 <CompletedExercises />
+            </section>
+             <section id="performance-chart" className="pb-12">
+                <BodyGroupVolumeChart />
             </section>
           </TabsContent>
           <TabsContent value="history">
