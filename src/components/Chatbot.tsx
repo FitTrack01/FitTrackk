@@ -83,9 +83,13 @@ export function Chatbot() {
       setMessages(prev => [...prev, botMessage]);
     } catch (error: any) {
       console.error('Chatbot error:', error);
+      let friendlyMessage = "I'm sorry, but I'm having trouble connecting right now. Please try again later.";
+      if (error.message?.includes('429')) {
+        friendlyMessage = "I'm getting a lot of questions right now. Please try again in a moment.";
+      }
       const errorMessage: Message = {
         sender: 'bot',
-        text: `I'm sorry, but I'm having trouble connecting right now. Please try again later. (Error: ${error.message || 'Unknown'})`,
+        text: friendlyMessage,
       };
       setMessages(prev => [...prev, errorMessage]);
     } finally {
