@@ -60,10 +60,45 @@ const chatWithBotFlow = ai.defineFlow(
     outputSchema: ChatWithBotOutputSchema,
   },
   async (input) => {
-    const { output } = await prompt({ ...input, exercises: exerciseListForPrompt });
-    if (output) {
-      return output;
+    let retries = 3;
+    let lastError: any = null;
+
+    while (retries > 0) {
+      try {
+        const { output } = await prompt({ ...input, exercises: exerciseListForPrompt });
+
+        if (output) {
+          return output;
+        }
+
+        throw new Error("I'm sorry, I couldn't come up with a response. Please try rephrasing your question.");
+      
+      } catch (e: any) {
+        lastError = e;
+        // Check for rate limit or server overload errors
+        if (e.message?.includes('429') || e.message?.includes('503')) {
+          console.log(`Retrying due to ${e.message.includes('429') ? 'rate limit' : 'server overload'}. Retries left: ${retries - 1}`);
+          // Wait for a short period before retrying (exponential backoff could be added here)
+          await new Promise(resolve => setTimeout(resolve, 1500 * (4 - retries)));
+          retries--;
+        } else {
+          // For other errors, fail immediately
+          throw e;
+        }
+      }
     }
-    throw new Error("I'm sorry, I couldn't come up with a response. Please try rephrasing your question.");
+    
+    // If all retries fail, throw a user-friendly error.
+    if (lastError) {
+      if (lastError.message?.includes('429')) {
+          throw new Error('You have exceeded the current quota for the chatbot. Please wait a moment and try again.');
+      }
+      if (lastError.message?.includes('503')) {
+          throw new Error('The chatbot is currently at capacity. Please try again in a few moments.');
+      }
+      throw lastError; // Re-throw the last error if it's not a 429 or 503
+    }
+
+    throw new Error("I'm sorry, but I'm having trouble connecting right now after multiple attempts. Please try again later.");
   }
 );

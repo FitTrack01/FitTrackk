@@ -86,45 +86,62 @@ const getWorkoutPlanFlow = ai.defineFlow(
     outputSchema: WorkoutPlanSchema,
   },
   async (input) => {
-    try {
-        const { output } = await prompt({ ...input, exercises: exerciseListForPrompt });
+    let retries = 3;
+    let lastError: any = null;
 
-        if (!output) {
-            throw new Error("Failed to generate a workout plan. The AI returned an empty response.");
+    while (retries > 0) {
+        try {
+            const { output } = await prompt({ ...input, exercises: exerciseListForPrompt });
+
+            if (!output) {
+                throw new Error("Failed to generate a workout plan. The AI returned an empty response.");
+            }
+            
+            if (output.days?.length !== 7) {
+                console.warn(`AI returned a plan with ${output.days?.length || 0} days. This might be an incomplete plan.`);
+            }
+            
+            const validatedDays = output.days.map(day => {
+                const validatedExercises = day.exercises.map(ex => {
+                    const originalExercise = exercises.find(e => e.id === ex.id);
+                    if (!originalExercise) return null;
+                    return { 
+                        id: originalExercise.id,
+                        name: originalExercise.name,
+                        bodyPart: originalExercise.bodyPart as BodyPart,
+                        sets: originalExercise.sets,
+                        reps: originalExercise.reps,
+                    };
+                }).filter((ex): ex is {id: string; name: string; bodyPart: BodyPart; sets: number; reps: string} => ex !== null);
+
+                return { ...day, exercises: validatedExercises };
+            });
+
+            return { ...output, days: validatedDays };
+
+        } catch (e: any) {
+            lastError = e;
+            if (e.message?.includes('429') || e.message?.includes('503')) {
+                console.log(`Retrying due to ${e.message.includes('429') ? 'rate limit' : 'server overload'}. Retries left: ${retries - 1}`);
+                await new Promise(resolve => setTimeout(resolve, 1500 * (4 - retries)));
+                retries--;
+            } else {
+                throw e; // Fail immediately for other errors
+            }
         }
-        
-        if (output.days?.length !== 7) {
-            console.warn(`AI returned a plan with ${output.days?.length || 0} days. This might be an incomplete plan.`);
-        }
-        
-        // Validate that the returned exercise IDs are correct and add/reinforce data from the source of truth
-        const validatedDays = output.days.map(day => {
-            const validatedExercises = day.exercises.map(ex => {
-                const originalExercise = exercises.find(e => e.id === ex.id);
-                if (!originalExercise) {
-                    return null;
-                }
-                return { 
-                    id: originalExercise.id,
-                    name: originalExercise.name,
-                    bodyPart: originalExercise.bodyPart as BodyPart,
-                    sets: originalExercise.sets,
-                    reps: originalExercise.reps,
-                };
-            }).filter((ex): ex is {id: string; name: string; bodyPart: BodyPart; sets: number; reps: string} => ex !== null);
+    }
 
-            return { ...day, exercises: validatedExercises };
-        });
-
-        return { ...output, days: validatedDays };
-
-    } catch (e: any) {
-        // Throw a user-friendly error for rate-limiting.
-        if (e.message?.includes('429')) {
+    // If all retries fail, throw a user-friendly error.
+    if (lastError) {
+        if (lastError.message?.includes('429')) {
             throw new Error('The workout generator is experiencing high demand. Please try again in a minute.');
         }
-        // Re-throw other errors with the original message for better debugging.
-        throw new Error(e.message || 'Failed to generate a workout plan due to an unexpected error. Please try again.');
+        if (lastError.message?.includes('503')) {
+            throw new Error('The workout generator is currently at capacity. Please try again in a few moments.');
+        }
+        throw lastError;
     }
+
+    throw new Error('Failed to generate a workout plan due to an unexpected error after multiple attempts. Please try again.');
   }
 );
